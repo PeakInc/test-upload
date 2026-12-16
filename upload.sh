@@ -2,7 +2,7 @@
 # Installs the peak CLI this action release pins (checksum verified) and puts it on PATH. With `run`, runs the tests
 # through `peak tests run` (shard, failed-first, retry-flaky) and exits with their own code. Then runs `peak tests upload`
 # for `files` and `peak coverage upload` for `coverage`, with the job's OIDC token. A failed upload only warns: it never
-# fails the job. The uploads together get `upload-timeout` seconds (default 60): past that the upload is stopped and
+# fails the job. The uploads together get `upload-timeout` seconds (default 30): past that the upload is stopped and
 # warned about, so a refused or slow upload cannot hold the job.
 set -uo pipefail
 
@@ -84,10 +84,10 @@ read -r -d '' -a coverage < <(printf '%s\0' "${INPUT_COVERAGE:-}") || true
 set +f
 
 # The seconds the uploads may take, tests and coverage together. Not a whole number of 1 to 3600: the default.
-budget=${INPUT_UPLOAD_TIMEOUT:-60}
-case "$budget" in '' | *[!0-9]*) budget=60 ;; esac
+budget=${INPUT_UPLOAD_TIMEOUT:-30}
+case "$budget" in '' | *[!0-9]*) budget=30 ;; esac
 budget=$((10#$budget))
-if [ "$budget" -lt 1 ] || [ "$budget" -gt 3600 ]; then budget=60; fi
+if [ "$budget" -lt 1 ] || [ "$budget" -gt 3600 ]; then budget=30; fi
 started=$SECONDS
 
 # Runs a command for at most this many seconds; 124 means it was stopped. `timeout` where the runner has it (Linux),

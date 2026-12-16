@@ -97,7 +97,7 @@ See [Run tests](https://docs.peak.inc/test-analytics#run-tests).
 | `shard` | Optional, with `run`: this shard as `I/N` |
 | `failed-first` | Optional, with `run`: changed and recently failing test files first |
 | `retry-flaky` | Optional, with `run`: rerun a failed test once when Peak lists it as flaky |
-| `upload-timeout` | Optional. The most seconds the uploads may take in the job, tests and coverage together. Default `60`. Past it the upload is stopped with a warning and the job goes on |
+| `upload-timeout` | Optional. The most seconds the uploads may take in the job, tests and coverage together. Default `30`. Past it the upload is stopped with a warning and the job goes on |
 
 The action also puts `peak` on `PATH` for later steps.
 

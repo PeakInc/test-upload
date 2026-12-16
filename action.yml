@@ -38,9 +38,9 @@ inputs:
     required: false
     default: 'false'
   upload-timeout:
-    description: 'Optional. The most seconds the uploads may take in this job, tests and coverage together (default 60). Past it the upload is stopped with a warning; the job goes on.'
+    description: 'Optional. The most seconds the uploads may take in this job, tests and coverage together (default 30). Past it the upload is stopped with a warning; the job goes on.'
     required: false
-    default: '60'
+    default: '30'
 runs:
   using: composite
   steps:
