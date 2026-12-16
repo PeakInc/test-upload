@@ -2,7 +2,8 @@
 # Installs the peak CLI this action release pins (checksum verified) and puts it on PATH. With `run`, runs the tests
 # through `peak tests run` (shard, failed-first, retry-flaky) and exits with their own code. Then runs `peak tests upload`
 # for `files` and `peak coverage upload` for `coverage`, with the job's OIDC token. A failed upload only warns: it never
-# fails the job.
+# fails the job. The uploads together get `upload-timeout` seconds (default 60): past that the upload is stopped and
+# warned about, so a refused or slow upload cannot hold the job.
 set -uo pipefail
 
 VERSION=0.10.0
@@ -82,16 +83,49 @@ read -r -d '' -a files < <(printf '%s\0' "${INPUT_FILES:-}") || true
 read -r -d '' -a coverage < <(printf '%s\0' "${INPUT_COVERAGE:-}") || true
 set +f
 
-# Runs one upload. On failure the warning carries what the CLI said (Peak's error), on one line, with the characters
-# GitHub reads in workflow commands escaped.
-upload() {
-  local what=$1 err="$dir/stderr" said
+# The seconds the uploads may take, tests and coverage together. Not a whole number of 1 to 3600: the default.
+budget=${INPUT_UPLOAD_TIMEOUT:-60}
+case "$budget" in '' | *[!0-9]*) budget=60 ;; esac
+budget=$((10#$budget))
+if [ "$budget" -lt 1 ] || [ "$budget" -gt 3600 ]; then budget=60; fi
+started=$SECONDS
+
+# Runs a command for at most this many seconds; 124 means it was stopped. `timeout` where the runner has it (Linux),
+# else perl's alarm (macOS runners ship perl and no timeout), else unbounded.
+bounded() {
+  local seconds=$1 code
   shift
-  if "$peak" "$@" 2>"$err"; then
-    cat "$err" >&2
+  if command -v timeout >/dev/null 2>&1; then
+    timeout -k 5 "$seconds" "$@"
+    return $?
+  fi
+  if command -v perl >/dev/null 2>&1; then
+    perl -e 'alarm shift; exec @ARGV or exit 127' "$seconds" "$@"
+    code=$?
+    [ "$code" = 142 ] && return 124
+    return "$code"
+  fi
+  "$@"
+}
+
+# Runs one upload inside what is left of the budget. On failure the warning carries what the CLI said (Peak's error),
+# on one line, with the characters GitHub reads in workflow commands escaped.
+upload() {
+  local what=$1 err="$dir/stderr" said left code
+  shift
+  left=$((budget - (SECONDS - started)))
+  if [ "$left" -lt 1 ]; then
+    warn "peak $what upload skipped: the uploads had already used their $budget s (upload-timeout)."
     return 0
   fi
+  bounded "$left" "$peak" "$@" 2>"$err"
+  code=$?
   cat "$err" >&2
+  [ "$code" = 0 ] && return 0
+  if [ "$code" = 124 ] || [ "$code" = 137 ]; then
+    warn "peak $what upload stopped after $budget s (upload-timeout). Reports not yet sent were not uploaded."
+    return 0
+  fi
   said=$(tr '\r\n' '  ' <"$err" | sed -e 's/%/%25/g' -e 's/  */ /g' -e 's/ *$//' | cut -c1-500)
   warn "peak $what upload failed${said:+: $said}"
 }
