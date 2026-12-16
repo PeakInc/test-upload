@@ -37,6 +37,10 @@ inputs:
     description: 'Optional, with `run`. Rerun a failed test once when Peak lists it as flaky. pytest and unittest.'
     required: false
     default: 'false'
+  upload-timeout:
+    description: 'Optional. The most seconds the uploads may take in this job, tests and coverage together (default 30). Past it the upload is stopped with a warning; the job goes on.'
+    required: false
+    default: '30'
 runs:
   using: composite
   steps:
@@ -51,5 +55,6 @@ runs:
         INPUT_SHARD: ${{ inputs.shard }}
         INPUT_FAILED_FIRST: ${{ inputs.failed-first }}
         INPUT_RETRY_FLAKY: ${{ inputs.retry-flaky }}
+        INPUT_UPLOAD_TIMEOUT: ${{ inputs.upload-timeout }}
         PEAK_JOB_ID: ${{ job.check_run_id }}
       run: '"$GITHUB_ACTION_PATH/upload.sh"'
